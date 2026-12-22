@@ -1,0 +1,11 @@
+import Dexie, {type Table} from 'dexie';
+export type SetRecord={id:string;setNo:number;weight:number|null;reps:number|null;completed:boolean;rpe:number|null;leftReps?:number|null;rightReps?:number|null};
+export type LoggedExercise={id:string;name:string;prescribed:boolean;targetSets:number;targetReps:string;rpe:string;rest:string;sets:SetRecord[];notes:string;skipped:boolean;kind?:string;sub?:string};
+export type Session={id:string;date:string;day:number;title:string;status:'in-progress'|'completed'|'missed';startedAt:string;updatedAt:string;completedAt?:string;exercises:LoggedExercise[];notes:string};
+export type Cardio={id:string;date:string;activity:string;duration:number;distance:number|null;avgHeartRate:number|null;calories:number|null;zone:string;notes:string};
+export type Metric={id:string;date:string;weight:number|null;waist:number|null;chest:number|null;arm:number|null;thigh:number|null;notes:string};
+class ForgeDB extends Dexie {sessions!:Table<Session,string>;cardio!:Table<Cardio,string>;metrics!:Table<Metric,string>;settings!:Table<{key:string;value:any},string>;constructor(){super('forge-training-log');this.version(1).stores({sessions:'id,date,day,status,updatedAt',cardio:'id,date,activity',metrics:'id,date',settings:'key'});}}
+export const db=new ForgeDB();
+export const uid=()=>crypto.randomUUID();
+export async function exportAll(){return {app:'FORGE Training Log',schemaVersion:1,exportedAt:new Date().toISOString(),sessions:await db.sessions.toArray(),cardio:await db.cardio.toArray(),metrics:await db.metrics.toArray(),settings:await db.settings.toArray()};}
+export async function importAll(data:any,mode:'replace'|'merge'){if(data?.app!=='FORGE Training Log'||data?.schemaVersion!==1||!Array.isArray(data.sessions)||!Array.isArray(data.cardio)||!Array.isArray(data.metrics))throw new Error('This is not a valid FORGE backup.');await db.transaction('rw',db.sessions,db.cardio,db.metrics,db.settings,async()=>{if(mode==='replace'){await db.sessions.clear();await db.cardio.clear();await db.metrics.clear();await db.settings.clear();}await db.sessions.bulkPut(data.sessions);await db.cardio.bulkPut(data.cardio);await db.metrics.bulkPut(data.metrics);if(Array.isArray(data.settings))await db.settings.bulkPut(data.settings);});}
